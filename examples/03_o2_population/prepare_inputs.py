@@ -327,9 +327,12 @@ def prepare_dag_products(work, example_dir, psd_windows):
 
 def write_manifest(path, selected, svds):
 	# gstlal_inspiral_calc_snr emits SNR at 4096 Hz.  An arbitrary injection
-	# time can fall just beyond the last sample selected for center + 1 second,
-	# so reserve one sample at the right edge of the requested crop.
+	# time has an arbitrary phase relative to that grid, and the right endpoint
+	# is not itself an output sample.  Reserve two samples: one for the endpoint
+	# and one for the grid phase; the last sample can otherwise be almost two
+	# sample intervals before the nominal end.
 	snr_sample_interval = 1.0 / 4096.0
+	snr_right_guard = 2 * snr_sample_interval
 	fieldnames = (
 		"simulation_id", "coinc_event_id", "center_time", "gps_start_time",
 		"gps_end_time", "snr_start", "snr_end", "bank_number", "row_number",
@@ -349,7 +352,7 @@ def write_manifest(path, selected, svds):
 				"gps_start_time": math.floor(center - 70),
 				"gps_end_time": math.ceil(center + 70),
 				"snr_start": f"{center - 1:.9f}",
-				"snr_end": f"{center + 1 - snr_sample_interval:.9f}",
+				"snr_end": f"{center + 1 - snr_right_guard:.9f}",
 				"bank_number": 0, "row_number": 0, "row_counts": 1,
 				"instruments": "".join(active),
 				"channel_name": ",".join(f"{ifo}={CHANNEL}" for ifo in active),
