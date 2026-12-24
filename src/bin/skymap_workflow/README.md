@@ -1,4 +1,4 @@
-# Paper harmonic skymap workflow
+# Harmonic skymap workflow
 
 This directory implements the regulated, cross-correlation-only harmonic
 localizer in Eq. (25) of:
@@ -6,7 +6,7 @@ localizer in Eq. (25) of:
 T. Tsutsui, K. Cannon, and L. Tsukada, *Phys. Rev. D* **103**, 043011
 (2021), <https://doi.org/10.1103/PhysRevD.103.043011>.
 
-There is intentionally one localization model:
+The default method (`--method paper`) uses the following model:
 
 - complex matched-filter SNR time series are used without whitening;
 - the projection matrix uses unweighted detector antenna responses (`P`,
@@ -21,10 +21,41 @@ There is intentionally one localization model:
 - the precomputed kernel is Earth-fixed and is rotated once by GMST into
   celestial coordinates at runtime.
 
-There are no runtime alternatives for PSD-weighted projection, SNR
-whitening, autocorrelation-template phase correction, auto terms,
-time-window priors, empirical multipole scaling, or alternate sky-frame
-rotations.
+## Opt-in HLV BNS hybrid
+
+Build and install the package as described in INSTALL.md. The hybrid
+module uses a private compiled library alongside the Python package;
+no runtime compiler or external paper precalculation directory is needed.
+Use one BLAS and OpenMP thread per single-CPU worker. For example, with
+trigger metadata and a reference PSD from the *same* search:
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 sph_skymap_from_calc_snr.py \
+  --method hybrid --calc-snr-dir "$SNR_DIR" --bank-number "$BANK" --row-number "$ROW" \
+  --center-time "$COINC_GPS" --bns-sensitivity-psd "$PSD_XML" \
+  --expected-snr "H1=$H_RHO,L1=$L_RHO,V1=$V_RHO" \
+  --expected-time "H1=$H_GPS,L1=$L_GPS,V1=$V_GPS" \
+  --output-fits hybrid.fits
+```
+
+Supply synchronized, unscaled GstLAL complex SNR streams with the trigger
+template in each instrument. Do not conjugate or pre-weight the data.
+The reader uses the selected XML series epoch and spacing, restores
+COMPLEX8 precision when declared, then filters before cropping to 351
+samples at 2048 Hz. Provide all three trigger magnitudes and GPS times,
+with two magnitudes above 8. The PSD must cover 30–900 Hz. Two-detector
+events, paper branch outputs and paper precalculations are not supported
+in hybrid mode. The injection pipeline continues to default to paper.
+
+For an in-memory event, call `sphradiometer.hybrid.localize(snr, rho,
+times, inverse_gains)` with H1, L1, V1 dictionaries, cropped LAL series,
+and geometric-mean(sigma)/sigma gains. Output: a single normalized RING
+array. This model uses harmonic delay shifts, profiles amplitude,
+averages over inclination and polarization, sums 33 nearby times, and
+applies a fixed 0.825 exponent. It refines NSIDE 128 to 256 when a coarse
+pixel holds at least 10% probability. The fine-grid proposal is approximate.
+HCheck tested native streams from six BNS templates in O3; it does not
+establish calibration for other sources, networks or regenerated SNRs.
 
 ## Combined precompute and event DAG
 

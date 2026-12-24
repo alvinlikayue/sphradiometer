@@ -1,6 +1,8 @@
 AM_CPPFLAGS = -I${srcdir}/../src/include
 
 EXTRA_DIST = \
+	test_hybrid.py \
+	test_snr_reader.py \
 	healpy_validate.py
 
 TESTS = \
